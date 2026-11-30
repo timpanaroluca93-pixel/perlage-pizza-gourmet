@@ -26,26 +26,23 @@ const gallery = [
 export default function Home() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [showWelcomePopup, setShowWelcomePopup] = useState(false);
-  const [showSeratePopup, setShowSeratePopup] = useState(false);
 
   useEffect(() => {
     document.body.style.overflow =
-      selectedImage || showWelcomePopup || showSeratePopup ? "hidden" : "";
+      selectedImage || showWelcomePopup ? "hidden" : "";
 
     return () => {
       document.body.style.overflow = "";
     };
-  }, [selectedImage, showWelcomePopup, showSeratePopup]);
+  }, [selectedImage, showWelcomePopup]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       const hasSeenWelcome = localStorage.getItem("perlage-welcome-popup");
-      const hasSeenSerate = localStorage.getItem("perlage-serate-popup");
 
       if (!hasSeenWelcome) {
         setShowWelcomePopup(true);
-      } else if (!hasSeenSerate) {
-        setShowSeratePopup(true);
+
       }
     }, 3000);
 
@@ -55,17 +52,6 @@ export default function Home() {
   const closeWelcomePopup = () => {
     localStorage.setItem("perlage-welcome-popup", "true");
     setShowWelcomePopup(false);
-
-    const hasSeenSerate = localStorage.getItem("perlage-serate-popup");
-    if (!hasSeenSerate) {
-      setTimeout(() => {
-        setShowSeratePopup(true);
-      }, 350);
-    }
-  };
-
-  const closeSeratePopup = () => {
-    setShowSeratePopup(false);
   };
 
   return (
@@ -159,131 +145,6 @@ export default function Home() {
     </div>
   </div>
 )}
-
-      {showSeratePopup && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 px-4 py-6 backdrop-blur-sm">
-          <div className="relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-[2rem] border border-[#D2B07A]/40 bg-[#080504] shadow-[0_30px_90px_rgba(0,0,0,0.75)]">
-            <button
-              type="button"
-              onClick={closeSeratePopup}
-              className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white/70 ring-1 ring-white/15 transition hover:text-white"
-              aria-label="Chiudi popup serate Perlage"
-            >
-              ✕
-            </button>
-
-            <div className="relative h-56 w-full overflow-hidden md:h-64">
-              <Image
-                src="/gallery9.jpg"
-                alt="Le Serate Perlage"
-                fill
-                sizes="100vw"
-                className="object-cover"
-                priority
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#080504] via-black/35 to-black/10" />
-            </div>
-
-            <div className="px-6 pb-8 text-center md:px-9">
-              <div className="mx-auto -mt-8 inline-flex rounded-full border border-[#D2B07A]/40 bg-[#080504]/90 px-5 py-2 backdrop-blur-md">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.32em] text-[#D2B07A]">
-                  Appuntamento settimanale
-                </span>
-              </div>
-
-              <h2 className="mt-5 text-4xl font-light text-white md:text-5xl [font-family:var(--font-playfair)]">
-                Le Serate Perlage
-              </h2>
-
-              <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-white/68 md:text-base">
-                Ogni mercoledì vivi un’esperienza esclusiva tra pizza
-                contemporanea, cucina italiana e un’atmosfera raffinata.
-              </p>
-
-              <p className="mt-3 text-sm italic text-[#D2B07A]/90">
-                Ogni settimana un nuovo motivo per scegliere Perlage.
-              </p>
-
-              <div className="mt-7 grid gap-4 md:grid-cols-2">
-                <div className="rounded-3xl border border-[#D2B07A]/30 bg-white/[0.045] p-6 text-left">
-                  <p className="text-xs uppercase tracking-[0.25em] text-[#D2B07A]">
-                    🍕 Percorso Pizzeria
-                  </p>
-                  <p className="mt-3 text-4xl text-white [font-family:var(--font-playfair)]">
-                    €25
-                  </p>
-                  <ul className="mt-4 space-y-2 text-sm leading-6 text-white/65">
-                    <li>✓ Montanarina gourmet a scelta</li>
-                    <li>✓ Pizza a scelta dal menu</li>
-                    <li>✓ Tiramisù della casa</li>
-                    <li>✓ Acqua</li>
-                    <li>✓ Birra Messina 40 cl oppure calice di vino</li>
-                    <li>✓ Caffè</li>
-                  </ul>
-                </div>
-
-                <div className="rounded-3xl border border-[#D2B07A]/30 bg-white/[0.045] p-6 text-left">
-                  <p className="text-xs uppercase tracking-[0.25em] text-[#D2B07A]">
-                    👨‍🍳 Percorso Cucina
-                  </p>
-                  <p className="mt-3 text-4xl text-white [font-family:var(--font-playfair)]">
-                    €30
-                  </p>
-                  <ul className="mt-4 space-y-2 text-sm leading-6 text-white/65">
-                    <li>✓ Crocchetta al tartufo</li>
-                    <li>✓ Pacchero alla Norma oppure petto di pollo ai ferri</li>
-                    <li>✓ Tiramisù della casa</li>
-                    <li>✓ Acqua</li>
-                    <li>✓ Birra Messina 40 cl oppure calice di vino</li>
-                    <li>✓ Caffè</li>
-                  </ul>
-                </div>
-              </div>
-
-              <div className="mt-6 rounded-2xl border border-[#D2B07A]/45 bg-[#D2B07A]/10 px-5 py-4">
-                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#D2B07A]">
-                  Prenotazione obbligatoria · Posti limitati
-                </p>
-                <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-white/60">
-                  Per garantire un servizio curato e un’atmosfera esclusiva, Le
-                  Serate Perlage sono disponibili esclusivamente su
-                  prenotazione.
-                </p>
-              </div>
-
-              <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
- <button
-  type="button"
-  onClick={() => {
-    window.location.href = "/prenotazioni?note=Percorso%20Pizzeria";
-  }}
-  className="inline-flex justify-center rounded-full bg-[#D2B07A] px-7 py-4 text-sm font-semibold uppercase tracking-[0.2em] text-black transition hover:bg-[#E7C48B]"
->
-  Prenota Percorso Pizzeria
-</button>
-
-<button
-  type="button"
-  onClick={() => {
-    window.location.href = "/prenotazioni?note=Percorso%20Cucina";
-  }}
-  className="inline-flex justify-center rounded-full border border-[#D2B07A]/50 px-7 py-4 text-sm font-semibold uppercase tracking-[0.2em] text-[#D2B07A] transition hover:bg-[#D2B07A]/10"
->
-  Prenota Percorso Cucina
-</button>
-</div>
-
-              <button
-                type="button"
-                onClick={closeSeratePopup}
-                className="mt-5 block w-full text-xs uppercase tracking-[0.22em] text-white/45 transition hover:text-[#D2B07A]"
-              >
-                Continua la navigazione
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <main className="min-h-screen bg-[#070707] text-white">
         <Navbar />
