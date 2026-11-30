@@ -70,6 +70,69 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { nome, telefono, email, data, ora, persone, note, coupon } = body;
 
+    const requestedPeople = Number(persone);
+
+    if (
+      !Number.isInteger(requestedPeople) ||
+      requestedPeople < 1 ||
+      requestedPeople > 20
+    ) {
+      return NextResponse.json(
+        { error: "Numero di persone non valido." },
+        { status: 400 }
+      );
+    }
+
+    const bookingDate = new Date(data + "T12:00:00Z");
+
+    if (!data || !ora || Number.isNaN(bookingDate.getTime())) {
+      return NextResponse.json(
+        { error: "Data o orario non valido." },
+        { status: 400 }
+      );
+    }
+
+    if (bookingDate.getUTCDay() === 6) {
+      const allowedSlots = ["19:30", "20:00", "20:30", "22:00", "22:30", "23:00", "23:30"];
+
+      if (!allowedSlots.includes(ora)) {
+        return NextResponse.json(
+          { error: "Orario non disponibile il sabato." },
+          { status: 400 }
+        );
+      }
+
+      const { data: bookings, error: availabilityError } = await supabase
+        .from("reservations")
+        .select("people,reservation_time,status")
+        .eq("reservation_date", data);
+
+      if (availabilityError) throw availabilityError;
+
+      const firstTurn = ora <= "20:30";
+
+      const bookedPeople = (bookings || [])
+        .filter((r) => {
+          if (r.status === "cancelled") return false;
+          const time = String(r.reservation_time).slice(0, 5);
+          return firstTurn
+            ? time <= "20:30"
+            : time >= "21:45";
+        })
+        .reduce((sum, r) => sum + Number(r.people || 0), 0);
+
+      if (bookedPeople + requestedPeople > 60) {
+        return NextResponse.json(
+          {
+            error: firstTurn
+              ? "Posti insufficienti nel primo turno. Verifica la disponibilità alle 22:00."
+              : "Posti insufficienti nel secondo turno. Scegli un'altra data."
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const cleanPhone = String(telefono).replace(/\s+/g, "");
     const cleanCoupon = coupon ? String(coupon).trim().toUpperCase() : null;
 
@@ -113,58 +176,6 @@ export async function POST(req: Request) {
       .eq("customer_id", customerId);
 
     if (countError) throw countError;
-
-    const { data: existingLoyalty } = await supabase
-      .from("loyalty_accounts")
-      .select("*")
-      .eq("customer_id", customerId)
-      .maybeSingle();
-
-    let loyaltyAccount = existingLoyalty;
-
-    if (!loyaltyAccount) {
-      const cardNumber = await getUniqueCardNumber();
-
-      const { data: newLoyalty, error: loyaltyError } = await supabase
-        .from("loyalty_accounts")
-        .insert([
-          {
-            customer_id: customerId,
-            card_number: cardNumber,
-            points: 20,
-            level: "bronze",
-            wallet_active: false,
-          },
-        ])
-        .select("*")
-        .single();
-
-      if (loyaltyError) throw loyaltyError;
-
-      loyaltyAccount = newLoyalty;
-    } else {
-      const newPoints = Number(loyaltyAccount.points || 0) + 20;
-
-      let newLevel = "bronze";
-      if (newPoints >= 2000) newLevel = "platinum";
-      else if (newPoints >= 800) newLevel = "gold";
-      else if (newPoints >= 300) newLevel = "silver";
-
-      const { data: updatedLoyalty, error: loyaltyUpdateError } = await supabase
-        .from("loyalty_accounts")
-        .update({
-          points: newPoints,
-          level: newLevel,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", loyaltyAccount.id)
-        .select("*")
-        .single();
-
-      if (loyaltyUpdateError) throw loyaltyUpdateError;
-
-      loyaltyAccount = updatedLoyalty;
-    }
 
     let acceptedCoupon: string | null = null;
     let couponLabel = "-";
@@ -232,7 +243,69 @@ export async function POST(req: Request) {
       .select("id")
       .single();
 
-    if (reservationError) throw reservationError;
+    if (reservationError) {
+      if (reservationError.code === "P0001") {
+        return NextResponse.json(
+          { error: reservationError.message },
+          { status: 409 }
+        );
+      }
+      throw reservationError;
+    }
+
+    const { data: existingLoyalty } = await supabase
+      .from("loyalty_accounts")
+      .select("*")
+      .eq("customer_id", customerId)
+      .maybeSingle();
+
+    let loyaltyAccount = existingLoyalty;
+
+    if (!loyaltyAccount) {
+      const cardNumber = await getUniqueCardNumber();
+
+      const { data: newLoyalty, error: loyaltyError } = await supabase
+        .from("loyalty_accounts")
+        .insert([
+          {
+            customer_id: customerId,
+            card_number: cardNumber,
+            points: 20,
+            level: "bronze",
+            wallet_active: false,
+          },
+        ])
+        .select("*")
+        .single();
+
+      if (loyaltyError) throw loyaltyError;
+
+      loyaltyAccount = newLoyalty;
+    } else {
+      const newPoints = Number(loyaltyAccount.points || 0) + 20;
+
+      let newLevel = "bronze";
+      if (newPoints >= 2000) newLevel = "platinum";
+      else if (newPoints >= 800) newLevel = "gold";
+      else if (newPoints >= 300) newLevel = "silver";
+
+      const { data: updatedLoyalty, error: loyaltyUpdateError } = await supabase
+        .from("loyalty_accounts")
+        .update({
+          points: newPoints,
+          level: newLevel,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", loyaltyAccount.id)
+        .select("*")
+        .single();
+
+      if (loyaltyUpdateError) throw loyaltyUpdateError;
+
+      loyaltyAccount = updatedLoyalty;
+    }
+
+
 
     if (couponToMarkUsed) {
       const { error: usedCouponError } = await supabase

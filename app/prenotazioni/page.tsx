@@ -9,8 +9,7 @@ const weekSlots = [
 ];
 
 const saturdaySlots = [
-  "19:00", "19:30", "20:00", "20:30",
-  "21:45", "22:00", "22:30", "23:00", "23:30",
+  "19:30", "20:00", "20:30", "22:00", "22:30", "23:00", "23:30",
 ];
 
 export default function PrenotazioniPage() {
@@ -37,6 +36,7 @@ export default function PrenotazioniPage() {
 }, []);
 
   const [loading, setLoading] = useState(false);
+  const [firstTurnFull, setFirstTurnFull] = useState(false);
   const [availableSlots, setAvailableSlots] = useState<string[]>(weekSlots);
 
   const handleChange = (
@@ -60,7 +60,7 @@ export default function PrenotazioniPage() {
     let totalPeople = 0;
 
     reservations.forEach((reservation) => {
-      const reservationTime = reservation.reservation_time;
+      const reservationTime = String(reservation.reservation_time).slice(0, 5);
 
       if (day === 5 || day === 0) {
         if (slot <= "21:00" && reservationTime <= "21:00") {
@@ -99,6 +99,7 @@ export default function PrenotazioniPage() {
     const slots = getBaseSlots();
 
     if (!form.data) {
+      setFirstTurnFull(false);
       setAvailableSlots(slots);
       return;
     }
@@ -107,9 +108,20 @@ export default function PrenotazioniPage() {
       const response = await fetch(`/api/check-availability?date=${form.data}`);
       const result = await response.json();
 
-      const reservations = result.reservations || [];
+      if (!response.ok || !Array.isArray(result.reservations)) {
+      throw new Error("Impossibile verificare la disponibilità. Riprova.");
+    }
+
+    const reservations = result.reservations;
       const maxCapacity = getCapacity();
       const requestedPeople = Number(form.persone || 1);
+
+      const isSaturday = new Date(form.data).getDay() === 6;
+
+      setFirstTurnFull(
+        isSaturday &&
+        getTurnPeople(reservations, "20:30") >= 60
+      );
 
       const filteredSlots = slots.filter((slot) => {
         const bookedPeople = getTurnPeople(reservations, slot);
@@ -126,7 +138,8 @@ export default function PrenotazioniPage() {
       }
     } catch (error) {
       console.error(error);
-      setAvailableSlots(slots);
+      setFirstTurnFull(false);
+      setAvailableSlots([]);
     }
   };
 
@@ -135,12 +148,16 @@ export default function PrenotazioniPage() {
   }, [form.data, form.persone]);
 
   const checkAvailability = async () => {
-    if (!form.data || !form.ora) return true;
+    if (!form.data || !form.ora) return false;
 
     const response = await fetch(`/api/check-availability?date=${form.data}`);
     const result = await response.json();
 
-    const reservations = result.reservations || [];
+    if (!response.ok || !Array.isArray(result.reservations)) {
+      throw new Error("Impossibile verificare la disponibilità. Riprova.");
+    }
+
+    const reservations = result.reservations;
     const bookedPeople = getTurnPeople(reservations, form.ora);
     const maxCapacity = getCapacity();
     const requestedPeople = Number(form.persone || 1);
@@ -176,6 +193,7 @@ export default function PrenotazioniPage() {
       const result = await response.json();
 
  if (!response.ok) {
+      if (response.status === 409) await loadAvailableSlots();
   throw new Error(result.error || "Errore durante la prenotazione");
 }
 
@@ -325,6 +343,41 @@ alert("Prenotazione inviata con successo!");
                   className="rounded-2xl border border-white/10 bg-white/5 p-4 text-white outline-none focus:border-[#D2B07A]"
                 />
               </div>
+
+              {firstTurnFull && (
+                <div className="rounded-2xl border border-[#D2B07A]/50 bg-[#D2B07A]/10 p-6 text-center">
+                  <h3 className="text-2xl text-[#D2B07A] [font-family:var(--font-playfair)]">
+                    Primo turno al completo
+                  </h3>
+
+                  {availableSlots.some((slot) => slot >= "22:00") ? (
+                    <>
+                      <p className="mt-3 text-sm leading-6 text-white/75">
+                        Il primo turno ha raggiunto la disponibilità massima.
+                        Ti aspettiamo al secondo turno, dalle 22:00, per vivere la tua esperienza da Perlage.
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            ora: availableSlots.find((slot) => slot >= "22:00") || "",
+                          }))
+                        }
+                        className="mt-5 rounded-full bg-[#D2B07A] px-6 py-3 text-xs font-semibold uppercase tracking-widest text-black"
+                      >
+                        Prenota al secondo turno
+                      </button>
+                    </>
+                  ) : (
+                    <p className="mt-3 text-sm text-white/75">
+                      Non ci sono posti disponibili per il numero di persone selezionato.
+                      Ti invitiamo a scegliere un'altra data.
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="rounded-2xl border border-[#D2B07A]/25 bg-[#D2B07A]/[0.06] p-4">
                 <label className="mb-2 block text-xs uppercase tracking-[0.25em] text-[#D2B07A]">
